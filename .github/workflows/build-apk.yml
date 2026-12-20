@@ -5,7 +5,6 @@ on:
   push:
     branches: [ main ]
   schedule:
-    # Keep the signing-key cache alive so future APKs remain installable as updates.
     - cron: '0 5 * * 1'
 
 jobs:
@@ -39,12 +38,24 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
           chmod 600 ~/.android/debug.keystore
+          echo "NOVA_KEYSTORE_SHA256=$(sha256sum ~/.android/debug.keystore | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA256:|Owner:'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        env:
+          NOVA_KEYSTORE_PATH: ${{ github.workspace }}/.nova-signing/debug.keystore
+        run: |
+          mkdir -p "$(dirname "$NOVA_KEYSTORE_PATH")"
+          cp ~/.android/debug.keystore "$NOVA_KEYSTORE_PATH"
+          gradle --no-daemon assembleDebug
+      - name: Verify NOVA APK signature
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
