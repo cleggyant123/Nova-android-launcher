@@ -70,23 +70,60 @@ class MainActivity : Activity() {
         // Use real, separate full-screen views for the wallpaper and star overlay.
         // This avoids LayerDrawable bounds/gravity issues on some Android launchers.
         val root = object : FrameLayout(this) {
-            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    downX = event.x
-                    downY = event.y
-                }
-                val handled = super.dispatchTouchEvent(event)
-                if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.25f) {
-                        // NOVA's app drawer opens with a rightward swipe and
-                        // returns to favourites with a leftward swipe.
-                        if (dx > 0 && !showingAllApps) showAllAppsPage()
-                        else if (dx < 0 && showingAllApps) showHomePage()
+            private var gestureStartX = 0f
+            private var gestureStartY = 0f
+            private var trackingHorizontalSwipe = false
+
+            init {
+                isClickable = true
+                isFocusable = true
+            }
+
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        gestureStartX = event.x
+                        gestureStartY = event.y
+                        trackingHorizontalSwipe = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.x - gestureStartX
+                        val dy = event.y - gestureStartY
+                        if (abs(dx) > dp(28) && abs(dx) > abs(dy) * 1.2f) {
+                            trackingHorizontalSwipe = true
+                            return true
+                        }
                     }
                 }
-                return handled
+                return super.onInterceptTouchEvent(event)
+            }
+
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> return true
+                    MotionEvent.ACTION_MOVE -> return true
+                    MotionEvent.ACTION_UP -> {
+                        val dx = event.x - gestureStartX
+                        val dy = event.y - gestureStartY
+                        if (trackingHorizontalSwipe && abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.2f) {
+                            if (dx > 0 && !showingAllApps) showAllAppsPage()
+                            else if (dx < 0 && showingAllApps) showHomePage()
+                        }
+                        trackingHorizontalSwipe = false
+                        performClick()
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        trackingHorizontalSwipe = false
+                        return true
+                    }
+                }
+                return true
+            }
+
+            override fun performClick(): Boolean {
+                super.performClick()
+                return true
             }
         }.apply {
             setBackgroundColor(Color.TRANSPARENT)
