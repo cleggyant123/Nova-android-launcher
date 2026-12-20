@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(12))
-            background = DunesBackground()
+            setBackgroundResource(R.drawable.nova_wallpaper)
         }
 
         val topLine = LinearLayout(this).apply {
