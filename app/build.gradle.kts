@@ -7,12 +7,27 @@ android {
     namespace = "com.nova.launcher"
     compileSdk = 35
 
+    signingConfigs {
+        create("nova") {
+            storeFile = file(System.getenv("NOVA_KEYSTORE_PATH") ?: "${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.nova.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nova")
+        }
     }
 
     compileOptions {
