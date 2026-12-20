@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -69,7 +72,10 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(12))
-            background = DunesBackground()
+            background = LayerDrawable(arrayOf(
+                BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.nova_wallpaper)),
+                FamilyStarsDrawable()
+            ))
         }
 
         val topLine = LinearLayout(this).apply {
