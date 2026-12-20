@@ -7,124 +7,212 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import kotlin.math.abs
+import kotlin.math.sin
 
+/**
+ * Layered alien-desert landscape.
+ *
+ * The ridgelines are deliberately broken and asymmetrical: many overlapping
+ * dune fields, sharp windward crests and steep slip faces rather than a few
+ * broad, evenly spaced wave shapes.
+ */
 class DunesBackground : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val sky = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val landPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val skyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private val texture = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.width() <= 0 || b.height() <= 0) return
+
         val save = canvas.save()
         canvas.translate(b.left.toFloat(), b.top.toFloat())
         canvas.scale(b.width() / 432f, b.height() / 960f)
 
-        sky.shader = LinearGradient(
-            0f, 0f, 0f, 960f,
-            intArrayOf(Color.rgb(69, 71, 74), Color.rgb(105, 107, 109), Color.rgb(72, 73, 75)),
-            floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
+        // Smoky, otherworldly atmosphere with a subtle dusty glow near the horizon.
+        skyPaint.shader = LinearGradient(
+            0f, 0f, 0f, 700f,
+            intArrayOf(
+                Color.rgb(43, 45, 48),
+                Color.rgb(69, 70, 72),
+                Color.rgb(105, 101, 94),
+                Color.rgb(66, 66, 65)
+            ),
+            floatArrayOf(0f, 0.48f, 0.78f, 1f),
+            Shader.TileMode.CLAMP
         )
-        canvas.drawRect(0f, 0f, 432f, 960f, sky)
-        sky.shader = null
+        canvas.drawRect(0f, 0f, 432f, 960f, skyPaint)
+        skyPaint.shader = null
 
-        // Far dunes: broken, asymmetrical ridgelines rather than repeating waves.
-        drawLand(canvas, Color.rgb(57, 58, 60), 0.72f) {
-            moveTo(0f, 654f)
-            cubicTo(38f, 644f, 48f, 617f, 91f, 623f)
-            cubicTo(119f, 627f, 132f, 650f, 164f, 642f)
-            cubicTo(205f, 631f, 213f, 596f, 252f, 603f)
-            cubicTo(285f, 608f, 301f, 632f, 330f, 625f)
-            cubicTo(370f, 615f, 392f, 633f, 432f, 641f)
+        // Distant dune field: lots of small, separated crests softened by distance.
+        drawLand(canvas, Color.rgb(104, 101, 95), 0.46f) {
+            moveTo(0f, 585f)
+            cubicTo(17f, 576f, 19f, 557f, 37f, 555f)
+            cubicTo(51f, 553f, 55f, 570f, 70f, 568f)
+            cubicTo(87f, 566f, 91f, 538f, 111f, 539f)
+            cubicTo(130f, 540f, 133f, 563f, 149f, 561f)
+            cubicTo(166f, 559f, 174f, 532f, 193f, 530f)
+            cubicTo(210f, 529f, 216f, 550f, 232f, 548f)
+            cubicTo(251f, 546f, 256f, 520f, 277f, 523f)
+            cubicTo(295f, 526f, 300f, 548f, 317f, 546f)
+            cubicTo(335f, 544f, 343f, 526f, 361f, 531f)
+            cubicTo(380f, 536f, 383f, 558f, 400f, 556f)
+            cubicTo(414f, 554f, 419f, 542f, 432f, 540f)
             lineTo(432f, 960f); lineTo(0f, 960f); close()
         }
 
-        // Mid-ground dune with a long wind-cut crest and uneven slip face.
-        drawLand(canvas, Color.rgb(35, 36, 38), 0.86f) {
-            moveTo(0f, 747f)
-            cubicTo(35f, 725f, 55f, 688f, 91f, 689f)
-            cubicTo(124f, 690f, 139f, 716f, 170f, 728f)
-            cubicTo(198f, 739f, 214f, 722f, 239f, 699f)
-            cubicTo(268f, 672f, 291f, 665f, 316f, 679f)
-            cubicTo(345f, 695f, 359f, 727f, 389f, 730f)
-            cubicTo(407f, 732f, 420f, 723f, 432f, 716f)
+        // Far-middle field: overlapping ridges with uneven saddles and broken crests.
+        drawLand(canvas, Color.rgb(77, 75, 71), 0.72f) {
+            moveTo(0f, 665f)
+            cubicTo(15f, 651f, 23f, 624f, 42f, 626f)
+            cubicTo(58f, 628f, 63f, 650f, 78f, 647f)
+            cubicTo(96f, 644f, 99f, 609f, 121f, 607f)
+            cubicTo(141f, 605f, 147f, 635f, 165f, 632f)
+            cubicTo(183f, 629f, 190f, 592f, 212f, 591f)
+            cubicTo(230f, 590f, 236f, 618f, 253f, 616f)
+            cubicTo(273f, 614f, 280f, 581f, 303f, 585f)
+            cubicTo(323f, 588f, 328f, 616f, 347f, 612f)
+            cubicTo(367f, 608f, 372f, 586f, 393f, 591f)
+            cubicTo(412f, 596f, 416f, 621f, 432f, 625f)
             lineTo(432f, 960f); lineTo(0f, 960f); close()
         }
 
-        // Near dune: one broad, irregular mass with a steeper leeward face.
-        drawLand(canvas, Color.rgb(19, 20, 22), 1f) {
-            moveTo(0f, 825f)
-            cubicTo(42f, 810f, 70f, 779f, 112f, 782f)
-            cubicTo(148f, 785f, 167f, 812f, 197f, 829f)
-            cubicTo(224f, 844f, 243f, 836f, 264f, 815f)
-            cubicTo(300f, 780f, 322f, 766f, 354f, 777f)
-            cubicTo(385f, 788f, 402f, 817f, 432f, 822f)
+        // Middle field: stronger alien-scale dunes, with steep lee-side drops.
+        drawLand(canvas, Color.rgb(52, 52, 51), 0.91f) {
+            moveTo(0f, 752f)
+            cubicTo(22f, 741f, 31f, 698f, 54f, 696f)
+            cubicTo(73f, 694f, 79f, 727f, 96f, 724f)
+            cubicTo(116f, 721f, 120f, 672f, 147f, 668f)
+            cubicTo(168f, 665f, 175f, 704f, 194f, 701f)
+            cubicTo(214f, 698f, 222f, 650f, 248f, 648f)
+            cubicTo(270f, 646f, 276f, 685f, 295f, 682f)
+            cubicTo(316f, 679f, 321f, 641f, 346f, 647f)
+            cubicTo(368f, 652f, 371f, 690f, 390f, 692f)
+            cubicTo(407f, 694f, 418f, 675f, 432f, 670f)
             lineTo(432f, 960f); lineTo(0f, 960f); close()
         }
 
-        // Fine, broken highlights catch the light along selected dune shoulders.
-        texture.style = Paint.Style.STROKE
-        texture.strokeCap = Paint.Cap.ROUND
-        texture.strokeWidth = 1.1f
-        texture.color = Color.argb(34, 190, 188, 178)
-        path.reset()
-        path.moveTo(12f, 740f)
-        path.cubicTo(43f, 720f, 60f, 690f, 91f, 691f)
-        path.cubicTo(119f, 692f, 136f, 715f, 157f, 723f)
-        canvas.drawPath(path, texture)
-        path.reset()
-        path.moveTo(242f, 699f)
-        path.cubicTo(267f, 674f, 291f, 666f, 315f, 680f)
-        path.cubicTo(333f, 690f, 345f, 708f, 360f, 718f)
-        canvas.drawPath(path, texture)
-        path.reset()
-        path.moveTo(20f, 821f)
-        path.cubicTo(58f, 798f, 83f, 781f, 112f, 784f)
-        canvas.drawPath(path, texture)
+        // Near field: several distinct dune masses, not one continuous rolling crest.
+        drawLand(canvas, Color.rgb(34, 35, 35), 1f) {
+            moveTo(0f, 846f)
+            cubicTo(19f, 831f, 27f, 786f, 51f, 780f)
+            cubicTo(73f, 775f, 82f, 815f, 101f, 811f)
+            cubicTo(121f, 807f, 126f, 755f, 153f, 750f)
+            cubicTo(176f, 746f, 184f, 790f, 204f, 789f)
+            cubicTo(226f, 788f, 231f, 735f, 260f, 730f)
+            cubicTo(283f, 726f, 291f, 770f, 311f, 768f)
+            cubicTo(333f, 766f, 341f, 720f, 367f, 727f)
+            cubicTo(392f, 733f, 396f, 779f, 414f, 779f)
+            cubicTo(421f, 779f, 427f, 771f, 432f, 767f)
+            lineTo(432f, 960f); lineTo(0f, 960f); close()
+        }
 
-        // Sparse grain and wind-ripple flecks. Deterministic placement keeps redraws stable.
-        texture.style = Paint.Style.FILL
-        for (i in 0 until 520) {
+        // Foreground dune shoulder creates scale and a dark, close sandy basin.
+        drawLand(canvas, Color.rgb(22, 23, 24), 1f) {
+            moveTo(0f, 912f)
+            cubicTo(28f, 900f, 43f, 862f, 69f, 856f)
+            cubicTo(93f, 850f, 105f, 884f, 126f, 880f)
+            cubicTo(148f, 876f, 159f, 836f, 185f, 831f)
+            cubicTo(209f, 826f, 219f, 865f, 241f, 863f)
+            cubicTo(265f, 861f, 277f, 817f, 304f, 813f)
+            cubicTo(328f, 809f, 339f, 849f, 360f, 847f)
+            cubicTo(385f, 845f, 402f, 817f, 432f, 820f)
+            lineTo(432f, 960f); lineTo(0f, 960f); close()
+        }
+
+        // Fine light on selected wind-cut ridges: broken rather than continuous outlines.
+        detailPaint.style = Paint.Style.STROKE
+        detailPaint.strokeCap = Paint.Cap.ROUND
+        detailPaint.strokeJoin = Paint.Join.ROUND
+        detailPaint.strokeWidth = 1.15f
+        detailPaint.color = Color.argb(42, 202, 190, 166)
+        ridge(8f, 665f, 42f, 626f, 59f, 637f, 73f, 647f, canvas)
+        ridge(91f, 664f, 121f, 607f, 139f, 613f, 151f, 630f, canvas)
+        ridge(183f, 657f, 212f, 591f, 231f, 598f, 244f, 614f, canvas)
+        ridge(268f, 685f, 303f, 585f, 322f, 594f, 337f, 611f, canvas)
+        ridge(23f, 833f, 51f, 780f, 70f, 785f, 84f, 808f, canvas)
+        ridge(125f, 799f, 153f, 750f, 172f, 758f, 185f, 786f, canvas)
+        ridge(230f, 779f, 260f, 730f, 280f, 739f, 293f, 766f, canvas)
+        ridge(337f, 766f, 367f, 727f, 385f, 740f, 396f, 775f, canvas)
+        ridge(38f, 896f, 69f, 856f, 91f, 860f, 105f, 880f, canvas)
+        ridge(271f, 852f, 304f, 813f, 326f, 820f, 340f, 847f, canvas)
+
+        // Dense but subtle grain, clustered into natural-looking bands and scattered flecks.
+        detailPaint.style = Paint.Style.FILL
+        for (i in 0 until 1900) {
             val x = ((i * 73) % 431).toFloat()
-            val y = 690f + ((i * 47) % 265).toFloat()
-            val wave = 0.5f + 0.5f * kotlin.math.sin((x * 0.018f) + (y * 0.009f))
-            val size = if (i % 7 == 0) 1.35f else 0.65f
-            val alpha = (8f + wave * 16f).toInt()
-            texture.color = if (i % 3 == 0) Color.argb(alpha, 205, 198, 180)
-                else Color.argb(alpha, 0, 0, 0)
-            canvas.drawCircle(x, y, size, texture)
+            val y = 610f + ((i * 47) % 345).toFloat()
+            val band = 0.5f + 0.5f * sin(x * 0.031f + y * 0.017f)
+            val radius = if (i % 11 == 0) 1.15f else if (i % 3 == 0) 0.72f else 0.42f
+            val alpha = (5f + band * 13f + (i % 4)).toInt()
+            detailPaint.color = if (i % 4 == 0) {
+                Color.argb(alpha, 211, 198, 173)
+            } else {
+                Color.argb(alpha, 0, 0, 0)
+            }
+            canvas.drawCircle(x, y, radius, detailPaint)
         }
 
-        // Short, broken wind lines give the foreground a dry, granular surface.
-        for (i in 0 until 95) {
-            val x = ((i * 59) % 420).toFloat()
-            val y = 850f + ((i * 31) % 95).toFloat()
-            val len = 3f + (i % 9)
-            texture.color = Color.argb(18 + (i % 4) * 5, 190, 184, 169)
-            texture.strokeWidth = 0.7f
-            canvas.drawLine(x, y, x + len, y - (i % 3), texture)
+        // Short wind-ripple marks follow the slope without forming regular stripes.
+        detailPaint.style = Paint.Style.STROKE
+        detailPaint.strokeWidth = 0.65f
+        for (i in 0 until 170) {
+            val x = ((i * 59) % 425).toFloat()
+            val y = 835f + ((i * 31) % 118).toFloat()
+            val length = 2f + (i % 8) * 1.15f
+            detailPaint.color = Color.argb(13 + (i % 5) * 4, 203, 192, 171)
+            canvas.drawLine(x, y, x + length, y - (i % 4) * 0.55f, detailPaint)
         }
 
         canvas.restoreToCount(save)
     }
 
-    private inline fun drawLand(canvas: Canvas, color: Int, alpha: Float, shape: Path.() -> Unit) {
+    private fun ridge(
+        startX: Float, startY: Float,
+        crestX: Float, crestY: Float,
+        shoulderX: Float, shoulderY: Float,
+        endX: Float, endY: Float,
+        canvas: Canvas
+    ) {
         path.reset()
-        path.shape()
-        paint.color = color
-        paint.alpha = (255f * alpha).toInt()
-        paint.shader = null
-        canvas.drawPath(path, paint)
-        paint.alpha = 255
+        path.moveTo(startX, startY)
+        path.cubicTo(
+            startX + (crestX - startX) * 0.55f, startY - 7f,
+            crestX - 8f, crestY - 5f,
+            crestX, crestY
+        )
+        path.cubicTo(shoulderX, shoulderY, endX - 8f, endY - 2f, endX, endY)
+        canvas.drawPath(path, detailPaint)
     }
 
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha; sky.alpha = alpha }
-    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
-        paint.colorFilter = colorFilter
-        sky.colorFilter = colorFilter
+    private inline fun drawLand(
+        canvas: Canvas,
+        color: Int,
+        alpha: Float,
+        shape: Path.() -> Unit
+    ) {
+        path.reset()
+        path.shape()
+        landPaint.color = color
+        landPaint.alpha = (255f * alpha).toInt()
+        landPaint.shader = null
+        canvas.drawPath(path, landPaint)
+        landPaint.alpha = 255
     }
+
+    override fun setAlpha(alpha: Int) {
+        landPaint.alpha = alpha
+        skyPaint.alpha = alpha
+        detailPaint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        landPaint.colorFilter = colorFilter
+        skyPaint.colorFilter = colorFilter
+        detailPaint.colorFilter = colorFilter
+    }
+
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
 }
