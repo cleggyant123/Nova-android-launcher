@@ -49,7 +49,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        favoritePackages = prefs.getStringSet("favorites", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
+        favoritePackages = prefs.getStringSet("favorites", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet())?.take(8)?.toCollection(LinkedHashSet()) ?: linkedSetOf()
         hiddenPackages = prefs.getStringSet("hidden", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
         window.statusBarColor = Color.rgb(25, 26, 29)
         window.navigationBarColor = Color.rgb(15, 15, 17)
@@ -132,6 +132,7 @@ class MainActivity : Activity() {
         home.addView(View(this), LinearLayout.LayoutParams(1, 0, .70f))
 
         val allPage = LinearLayout(this).apply {
+            visibility = View.GONE
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(28), dp(24), dp(12))
         }
