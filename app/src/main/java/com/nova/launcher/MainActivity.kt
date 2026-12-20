@@ -69,13 +69,33 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         // Use real, separate full-screen views for the wallpaper and star overlay.
         // This avoids LayerDrawable bounds/gravity issues on some Android launchers.
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(30, 31, 34))
+        val root = object : FrameLayout(this) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    downX = event.x
+                    downY = event.y
+                }
+                val handled = super.dispatchTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.25f) {
+                        if (dx < 0 && !showingAllApps) showAllAppsPage()
+                        else if (dx > 0 && showingAllApps) showHomePage()
+                    }
+                }
+                return handled
+            }
+        }.apply {
+            setBackgroundColor(Color.TRANSPARENT)
         }
         val wallpaperView = ImageView(this).apply {
-            setImageResource(R.drawable.nova_wallpaper)
+            setImageDrawable(resources.getDrawable(R.drawable.nova_wallpaper, theme))
             scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = false
+            visibility = View.VISIBLE
+            alpha = 1f
+            setBackgroundColor(Color.TRANSPARENT)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
@@ -85,8 +105,9 @@ class MainActivity : Activity() {
         }
         root.addView(starsOverlay, FrameLayout.LayoutParams(-1, -1))
 
-        pager = FrameLayout(this)
+        pager = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         val home = LinearLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(30), dp(24), dp(16))
         }
@@ -123,16 +144,17 @@ class MainActivity : Activity() {
         home.addView(header)
 
         val breathingSpace = View(this)
-        home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .30f))
+        home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .40f))
 
         favoritesList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.START
         }
         home.addView(favoritesList, LinearLayout.LayoutParams(-1, -2))
-        home.addView(View(this), LinearLayout.LayoutParams(1, 0, .70f))
+        home.addView(View(this), LinearLayout.LayoutParams(1, 0, .60f))
 
         val allPage = LinearLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(28), dp(24), dp(12))
@@ -178,21 +200,6 @@ class MainActivity : Activity() {
         pager.addView(allPage, FrameLayout.LayoutParams(-1, -1))
         root.addView(pager, FrameLayout.LayoutParams(-1, -1))
 
-        pager.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; false }
-                MotionEvent.ACTION_UP -> {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (abs(dx) > dp(70) && abs(dx) > abs(dy) * 1.25f) {
-                        if (dx < 0 && !showingAllApps) showAllAppsPage()
-                        else if (dx > 0 && showingAllApps) showHomePage()
-                    }
-                    false
-                }
-                else -> false
-            }
-        }
         setContentView(root)
     }
 
@@ -203,6 +210,17 @@ class MainActivity : Activity() {
             .distinctBy { it.packageName }
             .filter { it.packageName != packageName }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
+
+        // Keep eight home-screen favourites populated. Existing choices stay first;
+        // unused slots are filled with installed apps and can be changed by long-press.
+        val installedPackages = apps.map { it.packageName }.toSet()
+        favoritePackages.retainAll(installedPackages)
+        for (app in apps) {
+            if (favoritePackages.size >= 8) break
+            if (app.packageName !in hiddenPackages) favoritePackages.add(app.packageName)
+        }
+        favoritePackages = favoritePackages.take(8).toCollection(LinkedHashSet())
+        prefs.edit().putStringSet("favorites", favoritePackages.toSet()).apply()
     }
 
     private fun renderFavorites() {
@@ -221,7 +239,8 @@ class MainActivity : Activity() {
     private fun renderAllApps(query: String) {
         if (!::allAppsList.isInitialized) return
         allAppsList.removeAllViews()
-        apps.filter { it.packageName !in hiddenPackages && (query.isBlank() || it.label.contains(query.trim(), true)) }
+        apps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages &&
+            (query.isBlank() || it.label.contains(query.trim(), true)) }
             .forEach { app -> allAppsList.addView(appRow(app, false), LinearLayout.LayoutParams(-1, -2)) }
     }
 
@@ -229,7 +248,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(9), dp(8), dp(9))
+            setPadding(dp(4), dp(5), dp(8), dp(5))
             isClickable = true
             isFocusable = true
             setOnClickListener { launchApp(app.packageName) }
@@ -243,7 +262,7 @@ class MainActivity : Activity() {
             setImageDrawable(drawable)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        row.addView(icon, LinearLayout.LayoutParams(dp(if (favourite) 31 else 34), dp(if (favourite) 31 else 34)))
+        row.addView(icon, LinearLayout.LayoutParams(dp(if (favourite) 30 else 34), dp(if (favourite) 30 else 34)))
         row.addView(TextView(this).apply {
             text = app.label
             textSize = if (favourite) 17f else 16f
@@ -253,11 +272,6 @@ class MainActivity : Activity() {
             setPadding(dp(14), 0, 0, 0)
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (favourite) row.addView(TextView(this).apply {
-            text = "✦"
-            textSize = 13f
-            setTextColor(Color.rgb(192, 158, 222))
-        })
         return row
     }
 
@@ -272,6 +286,7 @@ class MainActivity : Activity() {
                 } else favoritePackages.add(app.packageName)
                 prefs.edit().putStringSet("favorites", favoritePackages.toSet()).apply()
                 renderFavorites()
+                renderAllApps(search.text?.toString().orEmpty())
             } else {
                 hiddenPackages.add(app.packageName)
                 prefs.edit().putStringSet("hidden", hiddenPackages.toSet()).apply()
