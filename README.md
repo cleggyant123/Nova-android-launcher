@@ -14,3 +14,6 @@ A minimalist native Android home-screen launcher prototype.
 Open the **Actions** tab and run **Build NOVA APK**, or push a commit to the `main` branch. When the workflow completes, open its run and download the `NOVA-debug-APK` artifact.
 
 This is an early prototype. The first APK is a debug build for personal testing.
+
+
+Latest update: corrected initial Kotlin compilation issues in the launcher screen.
