@@ -4,16 +4,21 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,292 +27,261 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class MainActivity : Activity() {
-    private val screenBackground = Color.rgb(30, 31, 34)
-    private val primaryText = Color.rgb(250, 249, 247)
-    private val secondaryText = Color.rgb(218, 217, 216)
-    private var accentColor = Color.rgb(167, 139, 250)
-    private val accentOptions = linkedMapOf(
-        "Violet" to Color.rgb(167, 139, 250),
-        "Blue" to Color.rgb(96, 165, 250),
-        "Green" to Color.rgb(74, 222, 128),
-        "Rose" to Color.rgb(251, 113, 133),
-        "Amber" to Color.rgb(251, 191, 36)
-    )
+    private val primaryText = Color.rgb(244, 243, 241)
     private val prefs by lazy { getSharedPreferences("nova_settings", MODE_PRIVATE) }
-    private lateinit var appList: LinearLayout
+    private lateinit var pager: FrameLayout
+    private lateinit var favoritesList: LinearLayout
+    private lateinit var allAppsList: LinearLayout
     private lateinit var search: EditText
     private lateinit var clockView: TextView
     private lateinit var dateView: TextView
     private var apps: List<LaunchableApp> = emptyList()
     private var favoritePackages = linkedSetOf<String>()
     private var hiddenPackages = linkedSetOf<String>()
+    private var showingAllApps = false
+    private var downX = 0f
+    private var downY = 0f
 
     data class LaunchableApp(val label: String, val packageName: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        accentColor = accentOptions[prefs.getString("accent", "Violet")] ?: accentOptions.getValue("Violet")
         favoritePackages = prefs.getStringSet("favorites", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
         hiddenPackages = prefs.getStringSet("hidden", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
-        window.statusBarColor = Color.rgb(65, 66, 69)
+        window.statusBarColor = Color.rgb(25, 26, 29)
         window.navigationBarColor = Color.rgb(15, 15, 17)
         buildScreen()
         loadApps()
-        addDefaultFavoritesIfNeeded()
-        renderApps("")
+        renderFavorites()
+        renderAllApps("")
         updateClock()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::appList.isInitialized) {
+        if (::favoritesList.isInitialized) {
             loadApps()
-            renderApps(search.text?.toString().orEmpty())
+            renderFavorites()
+            renderAllApps(search.text?.toString().orEmpty())
         }
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(12))
-            background = LayerDrawable(arrayOf(
-                BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.nova_wallpaper)),
-                FamilyStarsDrawable()
-            ))
+        val wallpaper = BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.nova_wallpaper)).apply {
+            gravity = Gravity.FILL
+            setFilterBitmap(true)
+        }
+        val background = LayerDrawable(arrayOf(wallpaper, FamilyStarsDrawable())).apply {
+            setLayerGravity(0, Gravity.FILL)
+            setLayerGravity(1, Gravity.FILL)
         }
 
-        val topLine = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(30, 31, 34))
+            this.background = background
         }
-        val clockColumn = LinearLayout(this).apply {
+
+        pager = FrameLayout(this)
+        val home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.START
+            setPadding(dp(24), dp(30), dp(24), dp(16))
         }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP or Gravity.CENTER_VERTICAL
+        }
+        val clockColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         clockView = TextView(this).apply {
-            textSize = 43f
+            textSize = 58f
             setTextColor(Color.WHITE)
-            gravity = Gravity.START
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            setShadowLayer(dp(8).toFloat(), 0f, dp(2).toFloat(), 0x66000000)
+            typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            setShadowLayer(dp(9).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
         }
         dateView = TextView(this).apply {
-            textSize = 11f
-            setTextColor(Color.rgb(235, 234, 233))
-            gravity = Gravity.START
-            letterSpacing = 0.04f
+            textSize = 12f
+            letterSpacing = .08f
+            setTextColor(Color.rgb(232, 230, 228))
+            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
         }
         clockColumn.addView(clockView)
         clockColumn.addView(dateView)
-        topLine.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
-
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = "NOVA settings"
-            setPadding(dp(10), 0, dp(10), 0)
-            setOnClickListener { showSettings() }
-        }
-        topLine.addView(settings)
-
-        val brand = TextView(this).apply {
+        header.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
             text = "N O V A"
-            textSize = 13f
-            letterSpacing = 0.24f
+            textSize = 14f
+            letterSpacing = .22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.TOP or Gravity.END
+            setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
+        })
+        home.addView(header)
+
+        val breathingSpace = View(this)
+        home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .30f))
+
+        favoritesList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.START
         }
-        topLine.addView(brand)
-        root.addView(topLine)
+        home.addView(favoritesList, LinearLayout.LayoutParams(-1, -2))
+        home.addView(View(this), LinearLayout.LayoutParams(1, 0, .70f))
 
-        val spacer = View(this)
-        root.addView(spacer, LinearLayout.LayoutParams(1, dp(44)))
-
+        val allPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(28), dp(24), dp(12))
+        }
+        val allHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        allHeader.addView(TextView(this).apply {
+            text = "ALL APPS"
+            textSize = 14f
+            letterSpacing = .20f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        allHeader.addView(TextView(this).apply {
+            text = "N O V A"
+            textSize = 12f
+            letterSpacing = .18f
+            setTextColor(Color.WHITE)
+        })
+        allPage.addView(allHeader)
         search = EditText(this).apply {
-            hint = "Search"
+            hint = "Search apps"
             setSingleLine(true)
             textSize = 15f
             setTextColor(primaryText)
-            setHintTextColor(Color.rgb(210, 209, 207))
-            setPadding(dp(15), dp(10), dp(15), dp(10))
-            setBackground(rounded(0x55303033, dp(18)))
-            addTextChangedListener(SimpleTextWatcher { renderApps(it) })
+            setHintTextColor(Color.LTGRAY)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setBackground(rounded(0x66505050, dp(16)))
+            addTextChangedListener(SimpleTextWatcher { renderAllApps(it) })
         }
         val searchParams = LinearLayout.LayoutParams(-1, -2)
-        searchParams.bottomMargin = dp(9)
-        root.addView(search, searchParams)
+        searchParams.topMargin = dp(20)
+        searchParams.bottomMargin = dp(10)
+        allPage.addView(search, searchParams)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        allAppsList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(allAppsList)
+        allPage.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val scroll = ScrollView(this).apply {
-            isFillViewport = false
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
+        pager.addView(home, FrameLayout.LayoutParams(-1, -1))
+        pager.addView(allPage, FrameLayout.LayoutParams(-1, -1))
+        root.addView(pager, FrameLayout.LayoutParams(-1, -1))
+
+        pager.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; false }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (abs(dx) > dp(70) && abs(dx) > abs(dy) * 1.25f) {
+                        if (dx < 0 && !showingAllApps) showAllAppsPage()
+                        else if (dx > 0 && showingAllApps) showHomePage()
+                    }
+                    false
+                }
+                else -> false
+            }
         }
-        appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(appList)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
     private fun loadApps() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        apps = resolved.map {
-            LaunchableApp(it.loadLabel(packageManager).toString(), it.activityInfo.packageName)
-        }.distinctBy { it.packageName }
+        apps = resolved.map { LaunchableApp(it.loadLabel(packageManager).toString(), it.activityInfo.packageName) }
+            .distinctBy { it.packageName }
+            .filter { it.packageName != packageName }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
     }
 
-    private fun addDefaultFavoritesIfNeeded() {
-        if (prefs.contains("favorites")) return
-        val defaults = listOf("chatgpt", "whatsapp", "spotify", "camera")
-        defaults.forEach { keyword ->
-            apps.firstOrNull { it.label.contains(keyword, true) || it.packageName.contains(keyword, true) }
-                ?.let { favoritePackages.add(it.packageName) }
-        }
-        saveFavorites()
-    }
-
-    private fun renderApps(query: String) {
-        if (!::appList.isInitialized) return
-        appList.removeAllViews()
-        val filtered = apps.filter {
-            it.packageName !in hiddenPackages &&
-                (query.isBlank() || it.label.contains(query.trim(), ignoreCase = true))
-        }
-        filtered.forEach { app ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(5), dp(9), dp(8), dp(9))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { launchApp(app.packageName) }
-                setOnLongClickListener { showAppActions(app); true }
-            }
-            val icon = ImageView(this).apply {
-                setImageDrawable(appIcon(app.packageName))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            row.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
-            val name = TextView(this).apply {
-                text = app.label
-                textSize = 16f
-                setTextColor(primaryText)
-                setPadding(dp(14), 0, 0, 0)
-                setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
-            }
-            row.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-            if (app.packageName in favoritePackages) {
-                row.addView(TextView(this).apply {
-                    text = "✦"
-                    textSize = 15f
-                    setTextColor(accentColor)
-                    setPadding(dp(8), 0, dp(3), 0)
-                })
-            }
-            appList.addView(row, LinearLayout.LayoutParams(-1, -2))
-            appList.addView(View(this).apply {
-                setBackgroundColor(0x44FFFFFF)
-            }, LinearLayout.LayoutParams(dp(170), dp(1)))
-        }
-        if (filtered.isEmpty()) {
-            appList.addView(TextView(this).apply {
-                text = if (query.isBlank()) "No visible apps. Open settings to show them." else "No apps found"
-                setTextColor(primaryText)
-                setPadding(dp(4), dp(18), 0, dp(18))
+    private fun renderFavorites() {
+        favoritesList.removeAllViews()
+        val chosen = apps.filter { it.packageName in favoritePackages }.take(8)
+        chosen.forEach { app -> favoritesList.addView(appRow(app, true), LinearLayout.LayoutParams(-1, -2)) }
+        if (chosen.isEmpty()) {
+            favoritesList.addView(TextView(this).apply {
+                text = "Long-press an app on the next page to add a favourite"
+                textSize = 13f
+                setTextColor(Color.LTGRAY)
             })
         }
     }
 
+    private fun renderAllApps(query: String) {
+        if (!::allAppsList.isInitialized) return
+        allAppsList.removeAllViews()
+        apps.filter { it.packageName !in hiddenPackages && (query.isBlank() || it.label.contains(query.trim(), true)) }
+            .forEach { app -> allAppsList.addView(appRow(app, false), LinearLayout.LayoutParams(-1, -2)) }
+    }
+
+    private fun appRow(app: LaunchableApp, favourite: Boolean): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(9), dp(8), dp(9))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { launchApp(app.packageName) }
+            setOnLongClickListener { showAppActions(app); true }
+        }
+        val icon = ImageView(this).apply {
+            val drawable = appIcon(app.packageName)
+            if (favourite) {
+                drawable.mutate().colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            }
+            setImageDrawable(drawable)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        row.addView(icon, LinearLayout.LayoutParams(dp(if (favourite) 31 else 34), dp(if (favourite) 31 else 34)))
+        row.addView(TextView(this).apply {
+            text = app.label
+            textSize = if (favourite) 17f else 16f
+            letterSpacing = if (favourite) .035f else 0f
+            typeface = Typeface.create(if (favourite) "sans-serif-light" else "sans-serif", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), 0, 0, 0)
+            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (favourite) row.addView(TextView(this).apply {
+            text = "✦"
+            textSize = 13f
+            setTextColor(Color.rgb(192, 158, 222))
+        })
+        return row
+    }
+
     private fun showAppActions(app: LaunchableApp) {
         val isFavorite = app.packageName in favoritePackages
-        val isHidden = app.packageName in hiddenPackages
-        val actions = listOf(
-            if (isFavorite) "Remove from favourites" else "Add to favourites",
-            if (isHidden) "Show in app list" else "Hide app"
-        )
-        AlertDialog.Builder(this)
-            .setTitle(app.label)
-            .setItems(actions.toTypedArray()) { _, which ->
-                if (which == 0) {
-                    if (isFavorite) favoritePackages.remove(app.packageName) else favoritePackages.add(app.packageName)
-                    saveFavorites()
-                } else {
-                    if (isHidden) hiddenPackages.remove(app.packageName) else hiddenPackages.add(app.packageName)
-                    saveHidden()
-                }
-                renderApps(search.text?.toString().orEmpty())
+        val actions = arrayOf(if (isFavorite) "Remove from favourites" else "Add to favourites", "Hide from all apps")
+        AlertDialog.Builder(this).setTitle(app.label).setItems(actions) { _, which ->
+            if (which == 0) {
+                if (isFavorite) favoritePackages.remove(app.packageName)
+                else if (favoritePackages.size >= 8) {
+                    Toast.makeText(this, "NOVA allows a maximum of 8 favourites", Toast.LENGTH_LONG).show()
+                } else favoritePackages.add(app.packageName)
+                prefs.edit().putStringSet("favorites", favoritePackages.toSet()).apply()
+                renderFavorites()
+            } else {
+                hiddenPackages.add(app.packageName)
+                prefs.edit().putStringSet("hidden", hiddenPackages.toSet()).apply()
+                renderAllApps(search.text?.toString().orEmpty())
             }
-            .show()
+        }.show()
     }
 
-    private fun showSettings() {
-        val options = arrayOf("Accent colour", "Manage hidden apps", "Reset favourites")
-        AlertDialog.Builder(this)
-            .setTitle("NOVA settings")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> showAccentPicker()
-                    1 -> showHiddenApps()
-                    2 -> AlertDialog.Builder(this)
-                        .setTitle("Reset favourites?")
-                        .setMessage("This restores the suggested ChatGPT, WhatsApp, Spotify and Camera shortcuts where available.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Reset") { _, _ ->
-                            prefs.edit().remove("favorites").apply()
-                            favoritePackages.clear()
-                            addDefaultFavoritesIfNeeded()
-                            renderApps(search.text?.toString().orEmpty())
-                        }.show()
-                }
-            }
-            .show()
-    }
-
-    private fun showAccentPicker() {
-        val names = accentOptions.keys.toTypedArray()
-        val selected = names.indexOfFirst { accentOptions[it] == accentColor }.coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle("Choose accent colour")
-            .setSingleChoiceItems(names, selected) { dialog, which ->
-                accentColor = accentOptions.getValue(names[which])
-                prefs.edit().putString("accent", names[which]).apply()
-                dialog.dismiss()
-                recreate()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showHiddenApps() {
-        val visibleApps = apps.filter { it.packageName != packageName }
-        val labels = visibleApps.map { it.label }.toTypedArray()
-        val checked = BooleanArray(visibleApps.size) { visibleApps[it].packageName in hiddenPackages }
-        AlertDialog.Builder(this)
-            .setTitle("Hidden apps — tick to hide")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                val pkg = visibleApps[which].packageName
-                if (isChecked) hiddenPackages.add(pkg) else hiddenPackages.remove(pkg)
-                saveHidden()
-            }
-            .setPositiveButton("Done") { _, _ -> renderApps(search.text?.toString().orEmpty()) }
-            .setNeutralButton("Show all") { _, _ ->
-                hiddenPackages.clear()
-                saveHidden()
-                renderApps(search.text?.toString().orEmpty())
-            }
-            .show()
-    }
-
-    private fun appIcon(packageName: String) = try {
+    private fun appIcon(packageName: String): Drawable = try {
         packageManager.getApplicationIcon(packageName)
     } catch (_: Exception) {
-        rounded(accentColor, dp(10))
+        rounded(Color.GRAY, dp(9))
     }
 
     private fun launchApp(packageName: String) {
@@ -315,12 +289,19 @@ class MainActivity : Activity() {
             ?: Toast.makeText(this, "Couldn't open this app", Toast.LENGTH_SHORT).show()
     }
 
-    private fun saveFavorites() {
-        prefs.edit().putStringSet("favorites", favoritePackages.toSet()).apply()
+    private fun showAllAppsPage() {
+        showingAllApps = true
+        pager.animate().translationX(-dp(8).toFloat()).setDuration(90).withEndAction {
+            pager.translationX = 0f
+            pager.getChildAt(0).visibility = View.GONE
+            pager.getChildAt(1).visibility = View.VISIBLE
+        }.start()
     }
 
-    private fun saveHidden() {
-        prefs.edit().putStringSet("hidden", hiddenPackages.toSet()).apply()
+    private fun showHomePage() {
+        showingAllApps = false
+        pager.getChildAt(1).visibility = View.GONE
+        pager.getChildAt(0).visibility = View.VISIBLE
     }
 
     private fun updateClock() {
