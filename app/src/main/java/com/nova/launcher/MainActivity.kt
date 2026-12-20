@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,9 +21,9 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private val screenBackground = Color.rgb(16, 16, 20)
-    private val primaryText = Color.rgb(242, 240, 248)
-    private val secondaryText = Color.rgb(155, 151, 168)
+    private val screenBackground = Color.rgb(30, 31, 34)
+    private val primaryText = Color.rgb(250, 249, 247)
+    private val secondaryText = Color.rgb(218, 217, 216)
     private var accentColor = Color.rgb(167, 139, 250)
     private val accentOptions = linkedMapOf(
         "Violet" to Color.rgb(167, 139, 250),
@@ -35,7 +34,6 @@ class MainActivity : Activity() {
     )
     private val prefs by lazy { getSharedPreferences("nova_settings", MODE_PRIVATE) }
     private lateinit var appList: LinearLayout
-    private lateinit var favoritesList: LinearLayout
     private lateinit var search: EditText
     private lateinit var clockView: TextView
     private lateinit var dateView: TextView
@@ -50,8 +48,8 @@ class MainActivity : Activity() {
         accentColor = accentOptions[prefs.getString("accent", "Violet")] ?: accentOptions.getValue("Violet")
         favoritePackages = prefs.getStringSet("favorites", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
         hiddenPackages = prefs.getStringSet("hidden", emptySet())?.toMutableSet()?.toCollection(LinkedHashSet()) ?: linkedSetOf()
-        window.statusBarColor = screenBackground
-        window.navigationBarColor = screenBackground
+        window.statusBarColor = Color.rgb(65, 66, 69)
+        window.navigationBarColor = Color.rgb(15, 15, 17)
         buildScreen()
         loadApps()
         addDefaultFavoritesIfNeeded()
@@ -70,8 +68,8 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(26), dp(22), dp(14))
-            setBackgroundColor(screenBackground)
+            setPadding(dp(22), dp(28), dp(22), dp(12))
+            background = DunesBackground()
         }
 
         val topLine = LinearLayout(this).apply {
@@ -80,81 +78,67 @@ class MainActivity : Activity() {
         }
         val brand = TextView(this).apply {
             text = "N O V A"
-            textSize = 14f
-            letterSpacing = 0.22f
-            setTextColor(accentColor)
+            textSize = 13f
+            letterSpacing = 0.24f
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
         }
         topLine.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val clockColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        clockView = TextView(this).apply {
+            textSize = 43f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.END
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            setShadowLayer(dp(8).toFloat(), 0f, dp(2).toFloat(), 0x66000000)
+        }
+        dateView = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.rgb(235, 234, 233))
+            gravity = Gravity.END
+            letterSpacing = 0.04f
+        }
+        clockColumn.addView(clockView)
+        clockColumn.addView(dateView)
+        topLine.addView(clockColumn)
         val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 23f
+            textSize = 21f
             gravity = Gravity.CENTER
-            setTextColor(secondaryText)
+            setTextColor(Color.WHITE)
             contentDescription = "NOVA settings"
-            setPadding(dp(12), 0, dp(4), 0)
+            setPadding(dp(14), 0, 0, 0)
             setOnClickListener { showSettings() }
         }
         topLine.addView(settings)
         root.addView(topLine)
 
-        clockView = TextView(this).apply {
-            textSize = 54f
-            setTextColor(primaryText)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        }
-        root.addView(clockView)
-
-        dateView = TextView(this).apply {
-            textSize = 14f
-            setTextColor(secondaryText)
-            setPadding(0, 0, 0, dp(18))
-        }
-        root.addView(dateView)
-
-        val favoritesHeading = TextView(this).apply {
-            text = "FAVOURITES"
-            textSize = 11f
-            letterSpacing = 0.16f
-            setTextColor(secondaryText)
-            setPadding(dp(2), 0, 0, dp(8))
-        }
-        root.addView(favoritesHeading)
-
-        val favoritesScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        favoritesList = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        favoritesScroll.addView(favoritesList)
-        root.addView(favoritesScroll, LinearLayout.LayoutParams(-1, dp(68)))
+        val spacer = View(this)
+        root.addView(spacer, LinearLayout.LayoutParams(1, dp(44)))
 
         search = EditText(this).apply {
-            hint = "Search apps"
+            hint = "Search"
             setSingleLine(true)
-            textSize = 16f
+            textSize = 15f
             setTextColor(primaryText)
-            setHintTextColor(secondaryText)
-            setPadding(dp(16), dp(11), dp(16), dp(11))
-            setBackground(rounded(Color.rgb(30, 30, 36), dp(14)))
+            setHintTextColor(Color.rgb(210, 209, 207))
+            setPadding(dp(15), dp(10), dp(15), dp(10))
+            setBackground(rounded(0x55303033, dp(18)))
             addTextChangedListener(SimpleTextWatcher { renderApps(it) })
         }
         val searchParams = LinearLayout.LayoutParams(-1, -2)
-        searchParams.topMargin = dp(16)
+        searchParams.bottomMargin = dp(9)
         root.addView(search, searchParams)
 
-        val heading = TextView(this).apply {
-            text = "ALL APPS"
-            textSize = 11f
-            letterSpacing = 0.16f
-            setTextColor(secondaryText)
-            setPadding(dp(2), dp(20), 0, dp(8))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
         }
-        root.addView(heading)
-
-        val scroll = ScrollView(this).apply { isFillViewport = true }
         appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(appList)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -183,42 +167,6 @@ class MainActivity : Activity() {
     private fun renderApps(query: String) {
         if (!::appList.isInitialized) return
         appList.removeAllViews()
-        favoritesList.removeAllViews()
-        val favorites = apps.filter { it.packageName in favoritePackages && it.packageName !in hiddenPackages }
-        favorites.forEach { app ->
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(10), dp(4), dp(10), dp(4))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { launchApp(app.packageName) }
-                setOnLongClickListener { showAppActions(app); true }
-            }
-            val icon = ImageView(this).apply {
-                setImageDrawable(appIcon(app.packageName))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            tile.addView(icon, LinearLayout.LayoutParams(dp(32), dp(32)))
-            val label = TextView(this).apply {
-                text = app.label
-                textSize = 10f
-                setTextColor(secondaryText)
-                maxLines = 1
-                gravity = Gravity.CENTER
-            }
-            tile.addView(label, LinearLayout.LayoutParams(dp(58), -2))
-            favoritesList.addView(tile)
-        }
-        if (favorites.isEmpty()) {
-            favoritesList.addView(TextView(this).apply {
-                text = "Long-press an app below to add it"
-                textSize = 12f
-                setTextColor(secondaryText)
-                gravity = Gravity.CENTER_VERTICAL
-            })
-        }
-
         val filtered = apps.filter {
             it.packageName !in hiddenPackages &&
                 (query.isBlank() || it.label.contains(query.trim(), ignoreCase = true))
@@ -227,7 +175,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(10), dp(8), dp(10))
+                setPadding(dp(5), dp(9), dp(8), dp(9))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { launchApp(app.packageName) }
@@ -237,30 +185,33 @@ class MainActivity : Activity() {
                 setImageDrawable(appIcon(app.packageName))
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            row.addView(icon, LinearLayout.LayoutParams(dp(38), dp(38)))
+            row.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
             val name = TextView(this).apply {
                 text = app.label
                 textSize = 16f
                 setTextColor(primaryText)
                 setPadding(dp(14), 0, 0, 0)
+                setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
             }
             row.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
-            val marker = TextView(this).apply {
-                text = if (app.packageName in favoritePackages) "★" else "›"
-                textSize = 19f
-                setTextColor(if (app.packageName in favoritePackages) accentColor else secondaryText)
+            if (app.packageName in favoritePackages) {
+                row.addView(TextView(this).apply {
+                    text = "✦"
+                    textSize = 15f
+                    setTextColor(accentColor)
+                    setPadding(dp(8), 0, dp(3), 0)
+                })
             }
-            row.addView(marker)
             appList.addView(row, LinearLayout.LayoutParams(-1, -2))
             appList.addView(View(this).apply {
-                setBackgroundColor(Color.rgb(39, 38, 46))
-            }, LinearLayout.LayoutParams(-1, dp(1)))
+                setBackgroundColor(0x44FFFFFF)
+            }, LinearLayout.LayoutParams(dp(170), dp(1)))
         }
         if (filtered.isEmpty()) {
             appList.addView(TextView(this).apply {
-                text = if (query.isBlank()) "All apps are hidden. Open settings to show them." else "No apps found"
-                setTextColor(secondaryText)
-                setPadding(dp(4), dp(20), 0, dp(20))
+                text = if (query.isBlank()) "No visible apps. Open settings to show them." else "No apps found"
+                setTextColor(primaryText)
+                setPadding(dp(4), dp(18), 0, dp(18))
             })
         }
     }
@@ -367,7 +318,7 @@ class MainActivity : Activity() {
     private fun updateClock() {
         val now = Date()
         clockView.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        dateView.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
+        dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now)
         clockView.postDelayed({ updateClock() }, 30_000)
     }
 
