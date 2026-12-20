@@ -3,6 +3,7 @@ package com.nova.launcher
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.RadialGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
@@ -44,6 +45,11 @@ class DunesBackground : Drawable() {
         )
         canvas.drawRect(0f, 0f, 432f, 960f, skyPaint)
         skyPaint.shader = null
+
+        // Three quiet midnight-purple stars: two larger lights and one smaller one.
+        drawStar(canvas, 92f, 142f, 3.4f)
+        drawStar(canvas, 326f, 108f, 3.4f)
+        drawStar(canvas, 224f, 75f, 2.2f)
 
         // Distant dune field: lots of small, separated crests softened by distance.
         drawLand(canvas, Color.rgb(104, 101, 95), 0.46f) {
@@ -166,6 +172,39 @@ class DunesBackground : Drawable() {
         }
 
         canvas.restoreToCount(save)
+    }
+
+    private fun drawStar(canvas: Canvas, x: Float, y: Float, size: Float) {
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                x, y, size * 5.2f,
+                intArrayOf(
+                    Color.argb(30, 105, 72, 139),
+                    Color.argb(12, 105, 72, 139),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.42f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(x, y, size * 5.2f, glow)
+
+        val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(165, 132, 101, 162)
+            style = Paint.Style.FILL
+        }
+        val star = Path().apply {
+            moveTo(x, y - size)
+            quadTo(x + size * 0.22f, y - size * 0.22f, x + size, y)
+            quadTo(x + size * 0.22f, y + size * 0.22f, x, y + size)
+            quadTo(x - size * 0.22f, y + size * 0.22f, x - size, y)
+            quadTo(x - size * 0.22f, y - size * 0.22f, x, y - size)
+            close()
+        }
+        canvas.drawPath(star, starPaint)
+        canvas.drawCircle(x, y, size * 0.38f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(185, 160, 132, 184)
+        })
     }
 
     private fun ridge(
