@@ -80,8 +80,10 @@ class MainActivity : Activity() {
                     val dx = event.x - downX
                     val dy = event.y - downY
                     if (abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.25f) {
-                        if (dx < 0 && !showingAllApps) showAllAppsPage()
-                        else if (dx > 0 && showingAllApps) showHomePage()
+                        // NOVA's app drawer opens with a rightward swipe and
+                        // returns to favourites with a leftward swipe.
+                        if (dx > 0 && !showingAllApps) showAllAppsPage()
+                        else if (dx < 0 && showingAllApps) showHomePage()
                     }
                 }
                 return handled
