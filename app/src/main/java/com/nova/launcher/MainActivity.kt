@@ -122,7 +122,8 @@ class MainActivity : Activity() {
         clockView = TextView(this).apply {
             textSize = 58f
             setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = .035f
             setShadowLayer(dp(9).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
         }
         dateView = TextView(this).apply {
@@ -269,7 +270,8 @@ class MainActivity : Activity() {
             text = app.label
             textSize = if (favourite) 17f else 16f
             letterSpacing = if (favourite) .035f else 0f
-            typeface = Typeface.create(if (favourite) "sans-serif-light" else "sans-serif", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = if (favourite) .075f else .045f
             setTextColor(Color.WHITE)
             setPadding(dp(14), 0, 0, 0)
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0xAA000000.toInt())
