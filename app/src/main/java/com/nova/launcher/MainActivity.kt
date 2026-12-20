@@ -4,14 +4,11 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -70,19 +67,23 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val wallpaper = BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.nova_wallpaper)).apply {
-            gravity = Gravity.FILL
-            setFilterBitmap(true)
-        }
-        val background = LayerDrawable(arrayOf(wallpaper, FamilyStarsDrawable())).apply {
-            setLayerGravity(0, Gravity.FILL)
-            setLayerGravity(1, Gravity.FILL)
-        }
-
+        // Use real, separate full-screen views for the wallpaper and star overlay.
+        // This avoids LayerDrawable bounds/gravity issues on some Android launchers.
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(30, 31, 34))
-            this.background = background
         }
+        val wallpaperView = ImageView(this).apply {
+            setImageResource(R.drawable.nova_wallpaper)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            adjustViewBounds = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
+        val starsOverlay = View(this).apply {
+            background = FamilyStarsDrawable()
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(starsOverlay, FrameLayout.LayoutParams(-1, -1))
 
         pager = FrameLayout(this)
         val home = LinearLayout(this).apply {
