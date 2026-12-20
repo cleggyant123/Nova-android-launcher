@@ -76,45 +76,47 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val brand = TextView(this).apply {
-            text = "N O V A"
-            textSize = 13f
-            letterSpacing = 0.24f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        topLine.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-
         val clockColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
+            gravity = Gravity.START
         }
         clockView = TextView(this).apply {
             textSize = 43f
             setTextColor(Color.WHITE)
-            gravity = Gravity.END
+            gravity = Gravity.START
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             setShadowLayer(dp(8).toFloat(), 0f, dp(2).toFloat(), 0x66000000)
         }
         dateView = TextView(this).apply {
             textSize = 11f
             setTextColor(Color.rgb(235, 234, 233))
-            gravity = Gravity.END
+            gravity = Gravity.START
             letterSpacing = 0.04f
         }
         clockColumn.addView(clockView)
         clockColumn.addView(dateView)
-        topLine.addView(clockColumn)
+        topLine.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
+
         val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 21f
+            textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             contentDescription = "NOVA settings"
-            setPadding(dp(14), 0, 0, 0)
+            setPadding(dp(10), 0, dp(10), 0)
             setOnClickListener { showSettings() }
         }
         topLine.addView(settings)
+
+        val brand = TextView(this).apply {
+            text = "N O V A"
+            textSize = 13f
+            letterSpacing = 0.24f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        topLine.addView(brand)
         root.addView(topLine)
 
         val spacer = View(this)
