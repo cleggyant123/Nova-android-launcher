@@ -181,7 +181,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             contentDescription = "Weather. Tap for details and refresh."
-            setOnClickListener { showWeatherDetails() }
+            setOnClickListener { openWeatherReport() }
         }
 
         val infoRow = LinearLayout(this).apply {
@@ -459,14 +459,34 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showWeatherDetails() {
-        val current = weatherView.text.toString()
-        AlertDialog.Builder(this)
-            .setTitle("GIEDI PRIME • WEATHER")
-            .setMessage("$current\n\nTap refresh to check the latest local conditions.")
-            .setNegativeButton("Close", null)
-            .setPositiveButton("Refresh") { _, _ -> updateWeather() }
-            .show()
+    private fun openWeatherReport() {
+        // Android has no universal weather-report intent. Open Google's full
+        // weather search/report, using the device's last known location when available.
+        val reportUrl = try {
+            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                    .firstNotNullOfOrNull { provider ->
+                        try { if (manager.isProviderEnabled(provider)) manager.getLastKnownLocation(provider) else null }
+                        catch (_: SecurityException) { null }
+                    }
+                if (location != null) {
+                    "https://www.google.com/search?q=weather+" + location.latitude + "," + location.longitude
+                } else {
+                    "https://www.google.com/search?q=weather+near+me"
+                }
+            } else {
+                "https://www.google.com/search?q=weather+near+me"
+            }
+        } catch (_: Exception) {
+            "https://www.google.com/search?q=weather+near+me"
+        }
+
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(reportUrl)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No app available to open the weather report", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateClock() {
