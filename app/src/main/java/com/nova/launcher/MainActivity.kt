@@ -463,7 +463,7 @@ class MainActivity : Activity() {
                     in 51..67 -> "DRIZZLE"; in 71..86 -> "FROST"; in 95..99 -> "STORM"
                     else -> "ATMOSPHERIC"
                 }
-                runOnUiThread { weatherView.text = temp + "°  •  " + condition }
+                runOnUiThread { weatherView.text = temp.toString() + "°  •  " + condition }
             } catch (_: Exception) { runOnUiThread { weatherView.text = "SIGNAL LOST" } }
         }.start()
     }
