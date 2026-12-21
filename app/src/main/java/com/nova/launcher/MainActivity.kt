@@ -463,7 +463,7 @@ class MainActivity : Activity() {
         val current = weatherView.text.toString()
         AlertDialog.Builder(this)
             .setTitle("GIEDI PRIME • WEATHER")
-            .setMessage("$current\\n\\nTap refresh to check the latest local conditions.")
+            .setMessage("$current\n\nTap refresh to check the latest local conditions.")
             .setNegativeButton("Close", null)
             .setPositiveButton("Refresh") { _, _ -> updateWeather() }
             .show()
