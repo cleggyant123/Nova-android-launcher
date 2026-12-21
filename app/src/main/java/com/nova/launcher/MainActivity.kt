@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.AlarmClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -129,44 +130,12 @@ class MainActivity : Activity() {
             setPadding(dp(24), dp(30), dp(24), dp(16))
         }
 
-        val header = LinearLayout(this).apply {
+        // Keep the NOVA wordmark anchored in the top-right corner.
+        val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP or Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP or Gravity.END
         }
-        val clockColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        clockView = TextView(this).apply {
-            textSize = 58f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            letterSpacing = .035f
-            setShadowLayer(dp(9).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
-        }
-        dateView = TextView(this).apply {
-            textSize = 12f
-            letterSpacing = .08f
-            setTextColor(Color.rgb(232, 230, 228))
-            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
-        }
-        clockColumn.addView(clockView)
-        header.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        weatherView = TextView(this).apply {
-            text = "12°  •  WEATHER"; textSize = 10f; letterSpacing = .10f
-            setTextColor(Color.rgb(224, 222, 219)); gravity = Gravity.CENTER
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(0x8834383B.toInt(), dp(12))
-            compoundDrawablePadding = dp(7)
-            val blackSun = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(12, 13, 15))
-                setStroke(dp(2), Color.rgb(126, 126, 128))
-            }
-            blackSun.setBounds(0, 0, dp(13), dp(13))
-            setCompoundDrawables(blackSun, null, null, null)
-        }
-        val weatherParams = LinearLayout.LayoutParams(-2, -2)
-        weatherParams.rightMargin = dp(14)
-        header.addView(weatherView, weatherParams)
-        header.addView(TextView(this).apply {
+        topBar.addView(TextView(this).apply {
             text = "N O V A"
             textSize = 14f
             letterSpacing = .22f
@@ -175,10 +144,59 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.END
             setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
         })
-        // Keep the clock, weather and date together as one lower home-screen group.
+        home.addView(topBar)
+
+        val clockColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        clockView = TextView(this).apply {
+            textSize = 58f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = .035f
+            setShadowLayer(dp(9).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Open clock and alarms"
+            setOnClickListener { openClock() }
+        }
+        dateView = TextView(this).apply {
+            textSize = 12f
+            letterSpacing = .08f
+            setTextColor(Color.rgb(232, 230, 228))
+            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
+        }
+        clockColumn.addView(clockView)
+        weatherView = TextView(this).apply {
+            text = "12°  •  WEATHER"; textSize = 11f; letterSpacing = .10f
+            setTextColor(Color.rgb(224, 222, 219)); gravity = Gravity.CENTER
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = rounded(0x8834383B.toInt(), dp(13))
+            compoundDrawablePadding = dp(8)
+            val blackSun = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(12, 13, 15))
+                setStroke(dp(2), Color.rgb(126, 126, 128))
+            }
+            blackSun.setBounds(0, 0, dp(15), dp(15))
+            setCompoundDrawables(blackSun, null, null, null)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Weather. Tap for details and refresh."
+            setOnClickListener { showWeatherDetails() }
+        }
+
+        val infoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        infoRow.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        val weatherParams = LinearLayout.LayoutParams(-2, -2)
+        weatherParams.rightMargin = dp(2)
+        infoRow.addView(weatherView, weatherParams)
+
+        // Clock, weather and date sit together lower on the home screen.
         val breathingSpace = View(this)
         home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .34f))
-        home.addView(header)
+        home.addView(infoRow)
         val dateParams = LinearLayout.LayoutParams(-1, -2)
         dateParams.bottomMargin = dp(12)
         home.addView(dateView, dateParams)
@@ -427,6 +445,28 @@ class MainActivity : Activity() {
         pager.translationX = 0f
         pager.getChildAt(1).visibility = View.GONE
         pager.getChildAt(0).visibility = View.VISIBLE
+    }
+
+    private fun openClock() {
+        try {
+            startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(AlarmClock.ACTION_SET_ALARM))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Clock app unavailable", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showWeatherDetails() {
+        val current = weatherView.text.toString()
+        AlertDialog.Builder(this)
+            .setTitle("GIEDI PRIME • WEATHER")
+            .setMessage("$current\\n\\nTap refresh to check the latest local conditions.")
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Refresh") { _, _ -> updateWeather() }
+            .show()
     }
 
     private fun updateClock() {
