@@ -90,7 +90,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 410 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) updateWeather()
-        else if (::weatherView.isInitialized) weatherView.text = "DUNE  •  LOCATION OFF"
+        else if (::weatherView.isInitialized) weatherView.text = "LOCATION OFF"
     }
 
     override fun onResume() {
@@ -150,10 +150,18 @@ class MainActivity : Activity() {
         clockColumn.addView(clockView)
         header.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
         weatherView = TextView(this).apply {
-            text = "DUNE  •  WEATHER"; textSize = 10f; letterSpacing = .10f
+            text = "12°  •  WEATHER"; textSize = 10f; letterSpacing = .10f
             setTextColor(Color.rgb(224, 222, 219)); gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
             background = rounded(0x8834383B.toInt(), dp(12))
+            compoundDrawablePadding = dp(7)
+            val blackSun = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(12, 13, 15))
+                setStroke(dp(2), Color.rgb(126, 126, 128))
+            }
+            blackSun.setBounds(0, 0, dp(13), dp(13))
+            setCompoundDrawables(blackSun, null, null, null)
         }
         val weatherParams = LinearLayout.LayoutParams(-2, -2)
         weatherParams.rightMargin = dp(14)
@@ -167,10 +175,10 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.END
             setShadowLayer(dp(5).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
         })
-        home.addView(header)
-
+        // Keep the clock, weather and date together as one lower home-screen group.
         val breathingSpace = View(this)
         home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .34f))
+        home.addView(header)
         val dateParams = LinearLayout.LayoutParams(-1, -2)
         dateParams.bottomMargin = dp(12)
         home.addView(dateView, dateParams)
@@ -431,9 +439,9 @@ class MainActivity : Activity() {
     private fun updateWeather() {
         if (!::weatherView.isInitialized) return
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            weatherView.text = "DUNE  •  WEATHER"; return
+            weatherView.text = "WEATHER"; return
         }
-        weatherView.text = "DUNE  •  SCANNING"
+        weatherView.text = "SCANNING"
         Thread {
             try {
                 val manager = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -442,7 +450,7 @@ class MainActivity : Activity() {
                         try { if (manager.isProviderEnabled(provider)) manager.getLastKnownLocation(provider) else null }
                         catch (_: SecurityException) { null }
                     }
-                if (location == null) { runOnUiThread { weatherView.text = "DUNE  •  NO SIGNAL" }; return@Thread }
+                if (location == null) { runOnUiThread { weatherView.text = "NO SIGNAL" }; return@Thread }
                 val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + location.latitude +
                     "&longitude=" + location.longitude + "&current=temperature_2m,weather_code&timezone=auto"
                 val connection = URL(endpoint).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
@@ -455,8 +463,8 @@ class MainActivity : Activity() {
                     in 51..67 -> "DRIZZLE"; in 71..86 -> "FROST"; in 95..99 -> "STORM"
                     else -> "ATMOSPHERIC"
                 }
-                runOnUiThread { weatherView.text = "DUNE  •  " + temp + "°  " + condition }
-            } catch (_: Exception) { runOnUiThread { weatherView.text = "DUNE  •  SIGNAL LOST" } }
+                runOnUiThread { weatherView.text = temp + "°  •  " + condition }
+            } catch (_: Exception) { runOnUiThread { weatherView.text = "SIGNAL LOST" } }
         }.start()
     }
 
