@@ -1,8 +1,11 @@
 package com.nova.launcher
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -11,6 +14,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -21,6 +26,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +42,9 @@ class MainActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var clockView: TextView
     private lateinit var dateView: TextView
+    private lateinit var weatherView: TextView
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingSearch: Runnable? = null
     private var apps: List<LaunchableApp> = emptyList()
     private var favoritePackages = linkedSetOf<String>()
     private var hiddenPackages = linkedSetOf<String>()
@@ -43,6 +53,22 @@ class MainActivity : Activity() {
     private var downY = 0f
 
     data class LaunchableApp(val label: String, val packageName: String)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) { downX = event.x; downY = event.y }
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            val dx = event.x - downX
+            val dy = event.y - downY
+            val swipe = abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.2f
+            val result = super.dispatchTouchEvent(event)
+            if (swipe) {
+                if (dx > 0 && !showingAllApps) showAllAppsPage()
+                else if (dx < 0 && showingAllApps) showHomePage()
+            }
+            return result
+        }
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +81,16 @@ class MainActivity : Activity() {
         renderFavorites()
         renderAllApps("")
         updateClock()
+        updateWeather()
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 410)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 410 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) updateWeather()
+        else if (::weatherView.isInitialized) weatherView.text = "DUNE  •  LOCATION OFF"
     }
 
     override fun onResume() {
@@ -69,65 +105,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         // Use real, separate full-screen views for the wallpaper and star overlay.
         // This avoids LayerDrawable bounds/gravity issues on some Android launchers.
-        val root = object : FrameLayout(this) {
-            private var gestureStartX = 0f
-            private var gestureStartY = 0f
-            private var trackingHorizontalSwipe = false
-
-            init {
-                isClickable = true
-                isFocusable = true
-            }
-
-            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        gestureStartX = event.x
-                        gestureStartY = event.y
-                        trackingHorizontalSwipe = false
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = event.x - gestureStartX
-                        val dy = event.y - gestureStartY
-                        if (abs(dx) > dp(28) && abs(dx) > abs(dy) * 1.2f) {
-                            trackingHorizontalSwipe = true
-                            return true
-                        }
-                    }
-                }
-                return super.onInterceptTouchEvent(event)
-            }
-
-            override fun onTouchEvent(event: MotionEvent): Boolean {
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> return true
-                    MotionEvent.ACTION_MOVE -> return true
-                    MotionEvent.ACTION_UP -> {
-                        val dx = event.x - gestureStartX
-                        val dy = event.y - gestureStartY
-                        if (trackingHorizontalSwipe && abs(dx) > dp(65) && abs(dx) > abs(dy) * 1.2f) {
-                            if (dx > 0 && !showingAllApps) showAllAppsPage()
-                            else if (dx < 0 && showingAllApps) showHomePage()
-                        }
-                        trackingHorizontalSwipe = false
-                        performClick()
-                        return true
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        trackingHorizontalSwipe = false
-                        return true
-                    }
-                }
-                return true
-            }
-
-            override fun performClick(): Boolean {
-                super.performClick()
-                return true
-            }
-        }.apply {
-            setBackgroundColor(Color.TRANSPARENT)
-        }
+        val root = FrameLayout(this).apply { isClickable = true; setBackgroundColor(Color.TRANSPARENT) }
         val wallpaperView = ImageView(this).apply {
             setImageDrawable(resources.getDrawable(R.drawable.nova_wallpaper, theme))
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -170,8 +148,16 @@ class MainActivity : Activity() {
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x99000000.toInt())
         }
         clockColumn.addView(clockView)
-        clockColumn.addView(dateView)
         header.addView(clockColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        weatherView = TextView(this).apply {
+            text = "DUNE  •  WEATHER"; textSize = 10f; letterSpacing = .10f
+            setTextColor(Color.rgb(224, 222, 219)); gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(0x8834383B.toInt(), dp(12))
+        }
+        val weatherParams = LinearLayout.LayoutParams(-2, -2)
+        weatherParams.rightMargin = dp(14)
+        header.addView(weatherView, weatherParams)
         header.addView(TextView(this).apply {
             text = "N O V A"
             textSize = 14f
@@ -184,7 +170,10 @@ class MainActivity : Activity() {
         home.addView(header)
 
         val breathingSpace = View(this)
-        home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .40f))
+        home.addView(breathingSpace, LinearLayout.LayoutParams(1, 0, .34f))
+        val dateParams = LinearLayout.LayoutParams(-1, -2)
+        dateParams.bottomMargin = dp(12)
+        home.addView(dateView, dateParams)
 
         favoritesList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -225,7 +214,12 @@ class MainActivity : Activity() {
             setHintTextColor(Color.LTGRAY)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             setBackground(rounded(0x66505050, dp(16)))
-            addTextChangedListener(SimpleTextWatcher { renderAllApps(it) })
+            addTextChangedListener(SimpleTextWatcher { query ->
+                pendingSearch?.let { mainHandler.removeCallbacks(it) }
+                val task = Runnable { renderAllApps(query) }
+                pendingSearch = task
+                mainHandler.postDelayed(task, 140)
+            })
         }
         val searchParams = LinearLayout.LayoutParams(-1, -2)
         searchParams.topMargin = dp(20)
@@ -279,9 +273,71 @@ class MainActivity : Activity() {
     private fun renderAllApps(query: String) {
         if (!::allAppsList.isInitialized) return
         allAppsList.removeAllViews()
-        apps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages &&
+        val available = apps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages &&
             (query.isBlank() || it.label.contains(query.trim(), true)) }
-            .forEach { app -> allAppsList.addView(appRow(app, false), LinearLayout.LayoutParams(-1, -2)) }
+        val groups = listOf(
+            "SOCIAL" to listOf("instagram","facebook","tiktok","snapchat","reddit","threads","pinterest"),
+            "FINANCE" to listOf("bank","finance","paypal","monzo","revolut","wallet","trading"),
+            "GAMES" to listOf("game","xbox","steam","roblox","minecraft","clash"),
+            "COMMUNICATION" to listOf("whatsapp","telegram","signal","messenger","discord","phone","zoom"),
+            "ENTERTAINMENT" to listOf("youtube","netflix","prime video","disney","spotify","music","twitch"),
+            "PRODUCTIVITY" to listOf("calendar","docs","sheets","drive","office","outlook","gmail","notes"),
+            "SHOPPING" to listOf("amazon","ebay","shop","store","etsy","vinted"),
+            "TRAVEL" to listOf("maps","uber","train","flight","booking","airbnb"),
+            "HEALTH & FITNESS" to listOf("health","fitness","strava","gym","fitbit","workout")
+        )
+        val assigned = linkedSetOf<String>()
+        groups.forEach { (title, keys) ->
+            val matched = available.filter { app ->
+                val value = (app.label + " " + app.packageName).lowercase(Locale.getDefault())
+                app.packageName !in assigned && keys.any { value.contains(it) }
+            }
+            if (matched.isNotEmpty()) {
+                addCategoryHeading(title)
+                addAppTileRows(matched)
+                assigned.addAll(matched.map { it.packageName })
+            }
+        }
+        val other = available.filter { it.packageName !in assigned }
+        if (other.isNotEmpty()) { addCategoryHeading("OTHER APPS"); addAppTileRows(other) }
+    }
+
+    private fun addCategoryHeading(title: String) {
+        allAppsList.addView(TextView(this).apply {
+            text = title; textSize = 10f; letterSpacing = .20f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(202, 199, 195)); setPadding(dp(2), dp(15), 0, dp(9))
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun addAppTileRows(group: List<LaunchableApp>) {
+        group.chunked(3).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+            repeat(3) { index ->
+                val app = chunk.getOrNull(index)
+                val tile = if (app == null) View(this) else appTile(app)
+                val params = LinearLayout.LayoutParams(0, dp(92), 1f)
+                params.setMargins(dp(3), dp(3), dp(3), dp(3))
+                row.addView(tile, params)
+            }
+            allAppsList.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    private fun appTile(app: LaunchableApp): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        setPadding(dp(4), dp(7), dp(4), dp(6)); background = rounded(0x5544474A, dp(14))
+        isClickable = true; isFocusable = true
+        setOnClickListener { launchApp(app.packageName) }
+        setOnLongClickListener { showAppActions(app); true }
+        addView(ImageView(this@MainActivity).apply {
+            setImageDrawable(appIcon(app.packageName)); scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        addView(TextView(this@MainActivity).apply {
+            text = app.label; textSize = 10.5f; gravity = Gravity.CENTER; maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(Color.WHITE); setPadding(0, dp(5), 0, 0)
+        }, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun appRow(app: LaunchableApp, favourite: Boolean): View {
@@ -348,16 +404,19 @@ class MainActivity : Activity() {
     }
 
     private fun showAllAppsPage() {
+        if (showingAllApps) return
         showingAllApps = true
-        pager.animate().translationX(-dp(8).toFloat()).setDuration(90).withEndAction {
-            pager.translationX = 0f
-            pager.getChildAt(0).visibility = View.GONE
-            pager.getChildAt(1).visibility = View.VISIBLE
-        }.start()
+        pager.animate().cancel()
+        pager.translationX = 0f
+        pager.getChildAt(0).visibility = View.GONE
+        pager.getChildAt(1).visibility = View.VISIBLE
     }
 
     private fun showHomePage() {
+        if (!showingAllApps) return
         showingAllApps = false
+        pager.animate().cancel()
+        pager.translationX = 0f
         pager.getChildAt(1).visibility = View.GONE
         pager.getChildAt(0).visibility = View.VISIBLE
     }
@@ -367,6 +426,38 @@ class MainActivity : Activity() {
         clockView.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now)
         clockView.postDelayed({ updateClock() }, 30_000)
+    }
+
+    private fun updateWeather() {
+        if (!::weatherView.isInitialized) return
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            weatherView.text = "DUNE  •  WEATHER"; return
+        }
+        weatherView.text = "DUNE  •  SCANNING"
+        Thread {
+            try {
+                val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+                val location: Location? = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                    .firstNotNullOfOrNull { provider ->
+                        try { if (manager.isProviderEnabled(provider)) manager.getLastKnownLocation(provider) else null }
+                        catch (_: SecurityException) { null }
+                    }
+                if (location == null) { runOnUiThread { weatherView.text = "DUNE  •  NO SIGNAL" }; return@Thread }
+                val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + location.latitude +
+                    "&longitude=" + location.longitude + "&current=temperature_2m,weather_code&timezone=auto"
+                val connection = URL(endpoint).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
+                val json = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
+                val current = json.getJSONObject("current")
+                val temp = current.getDouble("temperature_2m").toInt()
+                val code = current.getInt("weather_code")
+                val condition = when (code) {
+                    0 -> "CLEAR"; 1, 2 -> "HAZE"; 3 -> "OVERCAST"; 45, 48 -> "DUST HAZE"
+                    in 51..67 -> "DRIZZLE"; in 71..86 -> "FROST"; in 95..99 -> "STORM"
+                    else -> "ATMOSPHERIC"
+                }
+                runOnUiThread { weatherView.text = "DUNE  •  " + temp + "°  " + condition }
+            } catch (_: Exception) { runOnUiThread { weatherView.text = "DUNE  •  SIGNAL LOST" } }
+        }.start()
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
